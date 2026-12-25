@@ -16,7 +16,7 @@ No accounts, no passwords — just a code you share.
 
 - **Framework**: Next.js 16 (App Router) + React 19 + TypeScript
 - **Styling**: Tailwind CSS 4 + Framer Motion
-- **Data**: Upstash Redis (1-year sliding TTL)
+- **Data**: Upstash Redis (no expiry; a daily Vercel cron keeps the free database active)
 - **Session**: localStorage (couple code + role)
 - **PWA**: Service worker + manifest for installability
 
@@ -39,7 +39,7 @@ src/
     ├── constants.ts        # Default categories, emoji options
     ├── utils.ts            # cn(), generateCode(), timeAgo()
     ├── redis.ts            # Upstash Redis client
-    └── store.ts            # Load/save a couple, TTL, guess limits
+    └── store.ts            # Load/save a couple, guess limits
 ```
 
 ## Running Locally

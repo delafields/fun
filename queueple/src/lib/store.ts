@@ -1,7 +1,6 @@
 import { redis } from "@/lib/redis";
 import { CoupleData } from "@/lib/types";
 
-const TTL = 60 * 60 * 24 * 365; // 1 year, refreshed on every read and write
 const WINDOW = 60 * 15; // 15 minutes
 const MAX_MISSES = 20; // wrong couple codes per IP in one window
 const MAX_BAD_PINS = 10; // wrong PINs per couple in one window
@@ -36,17 +35,20 @@ export async function loadCouple(req: Request, code: string): Promise<CoupleData
   return typeof raw === "string" ? JSON.parse(raw) : raw;
 }
 
+// Couples have no expiry date, so a list stays even if nobody opens it for years.
+// A write also removes the expiry date that older versions of the app set.
 export async function saveCouple(data: CoupleData) {
-  await redis.set(coupleKey(data.code), JSON.stringify(data), { ex: TTL });
+  await redis.set(coupleKey(data.code), JSON.stringify(data));
 }
 
 /** Saves a new couple only if the code is free. Returns false if it is taken. */
 export async function createCouple(data: CoupleData) {
-  return (await redis.set(coupleKey(data.code), JSON.stringify(data), { ex: TTL, nx: true })) !== null;
+  return (await redis.set(coupleKey(data.code), JSON.stringify(data), { nx: true })) !== null;
 }
 
-export async function refreshCouple(code: string) {
-  await redis.expire(coupleKey(code), TTL);
+/** Removes the expiry date from a couple that an older version saved. */
+export async function keepCouple(code: string) {
+  await redis.persist(coupleKey(code));
 }
 
 export async function pinIsLocked(code: string) {

@@ -1,10 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { useRouter, useParams } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { useCouple } from "@/context/CoupleContext";
 import { cn, timeAgo } from "@/lib/utils";
+import { Celebration } from "@/components/Celebration";
 import { Item } from "@/lib/types";
 
 export default function CategoryPage() {
@@ -20,6 +21,8 @@ export default function CategoryPage() {
   const [error, setError] = useState("");
   const [pickingItem, setPickingItem] = useState<Item | null>(null);
   const [picking, setPicking] = useState(false);
+  const [celebrating, setCelebrating] = useState<string | null>(null);
+  const endCelebration = useCallback(() => setCelebrating(null), []);
   const [showHistory, setShowHistory] = useState(false);
   const [queueExpanded, setQueueExpanded] = useState(false);
 
@@ -102,7 +105,7 @@ export default function CategoryPage() {
       });
       // Not ok: the partner picked or removed it first, so load the new state
       setPickingItem(null);
-      if (res.ok) setShowHistory(false);
+      if (res.ok) setCelebrating(pickingItem.text);
       await refetch();
     } finally {
       setPicking(false);
@@ -509,6 +512,10 @@ export default function CategoryPage() {
             </motion.div>
           </motion.div>
         )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {celebrating && <Celebration text={celebrating} onDone={endCelebration} />}
       </AnimatePresence>
 
       {/* Pick Confirmation Modal */}
