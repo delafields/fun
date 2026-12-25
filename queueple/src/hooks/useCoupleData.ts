@@ -9,6 +9,7 @@ export function useCoupleData(coupleCode: string | undefined) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const versionRef = useRef<number>(0);
+  const goneRef = useRef(false);
 
   const fetchData = useCallback(async () => {
     if (!coupleCode) return;
@@ -17,6 +18,7 @@ export function useCoupleData(coupleCode: string | undefined) {
       const res = await fetch(`/api/couple?code=${coupleCode}`);
       if (!res.ok) {
         if (res.status === 404) {
+          goneRef.current = true;
           setError("Couple not found");
           return;
         }
@@ -38,11 +40,16 @@ export function useCoupleData(coupleCode: string | undefined) {
   }, [coupleCode]);
 
   useEffect(() => {
+    goneRef.current = false;
     fetchData();
 
-    const interval = setInterval(fetchData, POLL_INTERVAL);
+    // Do not poll in the background, or for a couple that does not exist
+    const poll = () => {
+      if (!goneRef.current && !document.hidden) fetchData();
+    };
+    const interval = setInterval(poll, POLL_INTERVAL);
 
-    const onFocus = () => fetchData();
+    const onFocus = poll;
     window.addEventListener("focus", onFocus);
 
     return () => {

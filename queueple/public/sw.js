@@ -1,37 +1,40 @@
-const CACHE_NAME = "queueple-v1";
+const CACHE_NAME = "queueple-v2";
 
-self.addEventListener("install", (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(["/", "/manifest.json"]))
-  );
-  self.skipWaiting();
-});
+self.addEventListener("install", () => self.skipWaiting());
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
-    )
+    caches
+      .keys()
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim())
   );
-  self.clients.claim();
 });
 
+async function fetchAndCache(request) {
+  const response = await fetch(request);
+  if (response.ok) {
+    const cache = await caches.open(CACHE_NAME);
+    await cache.put(request, response.clone());
+  }
+  return response;
+}
+
 self.addEventListener("fetch", (event) => {
-  // Network-first for API calls
-  if (event.request.url.includes("/api/")) {
-    event.respondWith(fetch(event.request));
+  const { request } = event;
+  const url = new URL(request.url);
+  if (request.method !== "GET" || url.origin !== self.location.origin) return;
+  if (url.pathname.startsWith("/api/")) return;
+
+  // Next.js puts a hash in these file names, so a cached copy is always correct.
+  if (url.pathname.startsWith("/_next/static/")) {
+    event.respondWith(caches.match(request).then((cached) => cached || fetchAndCache(request)));
     return;
   }
 
-  // Cache-first for static assets
+  // Pages, icons, and the manifest: network first, so a new version shows
+  // immediately. The cache is only for offline use.
   event.respondWith(
-    caches.match(event.request).then((cached) => {
-      const fetched = fetch(event.request).then((response) => {
-        const clone = response.clone();
-        caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
-        return response;
-      });
-      return cached || fetched;
-    })
+    fetchAndCache(request).catch(async () => (await caches.match(request)) || Response.error())
   );
 });

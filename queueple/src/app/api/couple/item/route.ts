@@ -1,6 +1,5 @@
-import { redis } from "@/lib/redis";
+import { loadCouple, saveCouple } from "@/lib/store";
 import { nanoid } from "nanoid";
-import { CoupleData } from "@/lib/types";
 
 // POST: Add item to a category
 export async function POST(req: Request) {
@@ -10,12 +9,9 @@ export async function POST(req: Request) {
     return Response.json({ error: "Missing required fields" }, { status: 400 });
   }
 
-  const raw = await redis.get(`couple:${code}`);
-  if (!raw) {
-    return Response.json({ error: "Couple not found" }, { status: 404 });
-  }
+  const data = await loadCouple(req, code);
+  if (data instanceof Response) return data;
 
-  const data: CoupleData = typeof raw === "string" ? JSON.parse(raw) : raw;
   const category = data.categories.find((c) => c.id === categoryId);
 
   if (!category) {
@@ -31,7 +27,7 @@ export async function POST(req: Request) {
   });
   data.version++;
 
-  await redis.set(`couple:${code}`, JSON.stringify(data), { ex: 60 * 60 * 24 * 90 });
+  await saveCouple(data);
 
   return Response.json({ success: true });
 }
@@ -44,12 +40,9 @@ export async function DELETE(req: Request) {
     return Response.json({ error: "Missing required fields" }, { status: 400 });
   }
 
-  const raw = await redis.get(`couple:${code}`);
-  if (!raw) {
-    return Response.json({ error: "Couple not found" }, { status: 404 });
-  }
+  const data = await loadCouple(req, code);
+  if (data instanceof Response) return data;
 
-  const data: CoupleData = typeof raw === "string" ? JSON.parse(raw) : raw;
   const category = data.categories.find((c) => c.id === categoryId);
 
   if (!category) {
@@ -64,7 +57,7 @@ export async function DELETE(req: Request) {
   category.items.splice(itemIndex, 1);
   data.version++;
 
-  await redis.set(`couple:${code}`, JSON.stringify(data), { ex: 60 * 60 * 24 * 90 });
+  await saveCouple(data);
 
   return Response.json({ success: true });
 }

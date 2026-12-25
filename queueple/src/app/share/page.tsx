@@ -1,16 +1,16 @@
 "use client";
 
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { motion } from "framer-motion";
 import { useCoupleData } from "@/hooks/useCoupleData";
+import { useInvite } from "@/hooks/useInvite";
 
 function ShareContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const code = searchParams.get("code") || "";
   const { data } = useCoupleData(code);
-  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     if (data?.members.partner) {
@@ -18,37 +18,7 @@ function ShareContent() {
     }
   }, [data, router]);
 
-  async function handleCopy() {
-    try {
-      await navigator.clipboard.writeText(code);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      const input = document.createElement("input");
-      input.value = code;
-      document.body.appendChild(input);
-      input.select();
-      document.execCommand("copy");
-      document.body.removeChild(input);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    }
-  }
-
-  async function handleShare() {
-    if (navigator.share) {
-      try {
-        await navigator.share({
-          title: "Join me on Queueple!",
-          text: `Join me on Queueple! Use code: ${code}`,
-        });
-      } catch {
-        // User cancelled share
-      }
-    } else {
-      handleCopy();
-    }
-  }
+  const { copied, share } = useInvite(code);
 
   const digits = code.split("");
 
@@ -63,10 +33,10 @@ function ShareContent() {
           className="text-3xl font-bold text-slate-900 mb-2"
           style={{ fontFamily: "var(--font-outfit)" }}
         >
-          Share your code
+          Invite your partner
         </h2>
         <p className="text-slate-500 mb-8">
-          Give this to your partner to join
+          Send the link, or read them this code
         </p>
 
         <div className="flex gap-2 justify-center mb-8">
@@ -87,27 +57,17 @@ function ShareContent() {
         <div className="flex flex-col gap-3 w-full max-w-xs mx-auto">
           <motion.button
             whileTap={{ scale: 0.97 }}
-            onClick={handleCopy}
-            className="w-full py-3 bg-indigo-500 text-white font-semibold rounded-2xl shadow-md hover:bg-indigo-600 transition-colors"
+            onClick={share}
+            className="w-full py-4 bg-indigo-500 text-white font-semibold text-lg rounded-2xl shadow-md hover:bg-indigo-600 transition-colors"
           >
-            {copied ? "Copied!" : "Copy Code"}
+            {copied ? "Link copied!" : "Send invite link"}
           </motion.button>
-
-          {"share" in navigator && (
-            <motion.button
-              whileTap={{ scale: 0.97 }}
-              onClick={handleShare}
-              className="w-full py-3 bg-white border-2 border-slate-200 text-slate-700 font-semibold rounded-2xl hover:border-indigo-300 transition-colors"
-            >
-              Share
-            </motion.button>
-          )}
         </div>
 
         <motion.div
           animate={{ opacity: [0.4, 0.8, 0.4] }}
           transition={{ duration: 2, repeat: Infinity }}
-          className="mt-12 text-slate-400 text-sm flex items-center justify-center gap-2"
+          className="mt-12 text-slate-500 text-sm flex items-center justify-center gap-2"
         >
           <div className="w-2 h-2 rounded-full bg-amber-400" />
           Waiting for your partner to join...

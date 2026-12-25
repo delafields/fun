@@ -17,6 +17,7 @@ export default function CategoryPage() {
   const [itemText, setItemText] = useState("");
   const [itemNote, setItemNote] = useState("");
   const [adding, setAdding] = useState(false);
+  const [error, setError] = useState("");
   const [pickingItem, setPickingItem] = useState<Item | null>(null);
   const [picking, setPicking] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
@@ -58,10 +59,11 @@ export default function CategoryPage() {
     id === "creator" ? data.members.creator : data.members.partner;
 
   async function handleAddItem() {
-    if (!itemText.trim()) return;
+    if (!itemText.trim() || adding) return;
     setAdding(true);
+    setError("");
     try {
-      await fetch("/api/couple/item", {
+      const res = await fetch("/api/couple/item", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -72,10 +74,13 @@ export default function CategoryPage() {
           addedBy: myRole,
         }),
       });
+      if (!res.ok) throw new Error();
       setItemText("");
       setItemNote("");
       setShowAddItem(false);
       await refetch();
+    } catch {
+      setError("That didn't save. Try again!");
     } finally {
       setAdding(false);
     }
@@ -95,10 +100,10 @@ export default function CategoryPage() {
           pickedBy: myRole,
         }),
       });
-      if (res.ok) {
-        setPickingItem(null);
-        await refetch();
-      }
+      // Not ok: the partner picked or removed it first, so load the new state
+      setPickingItem(null);
+      if (res.ok) setShowHistory(false);
+      await refetch();
     } finally {
       setPicking(false);
     }
@@ -120,8 +125,8 @@ export default function CategoryPage() {
   async function handleMoveItem(itemId: string, direction: "up" | "down") {
     const idx = myItems.findIndex((i) => i.id === itemId);
     if (idx === -1) return;
-    // Can't move first item up further (index 0 is the "next pick" card, queue starts at 1)
-    if (direction === "up" && idx <= 1) return;
+    // Index 0 is the suggestion card. Moving index 1 up makes it the new suggestion.
+    if (direction === "up" && idx === 0) return;
     if (direction === "down" && idx >= myItems.length - 1) return;
 
     const newOrder = [...myItems];
@@ -148,7 +153,7 @@ export default function CategoryPage() {
         <div className="flex items-center gap-3">
           <button
             onClick={() => router.push("/dashboard")}
-            className="text-slate-400 text-lg"
+            className="text-slate-500 text-lg"
           >
             &#8592;
           </button>
@@ -182,7 +187,7 @@ export default function CategoryPage() {
           category.history.length === 0 ? (
             <div className="text-center py-12">
               <p className="text-4xl mb-3">📜</p>
-              <p className="text-slate-400">Nothing picked yet!</p>
+              <p className="text-slate-500">Nothing picked yet!</p>
             </div>
           ) : (
             <div className="space-y-3">
@@ -198,10 +203,10 @@ export default function CategoryPage() {
                   >
                     <p className="font-medium text-slate-900">{entry.itemText}</p>
                     <div className="flex items-center justify-between mt-2">
-                      <span className="text-xs text-slate-400">
+                      <span className="text-xs text-slate-500">
                         {picker?.emoji} {picker?.name} picked
                       </span>
-                      <span className="text-xs text-slate-400">
+                      <span className="text-xs text-slate-500">
                         {timeAgo(entry.pickedAt)}
                       </span>
                     </div>
@@ -214,7 +219,7 @@ export default function CategoryPage() {
           /* ─── NEXT PICKS VIEW ─── */
           <div className="space-y-4">
             {/* Turn Banner */}
-            {partner && (
+            {partner && category.items.length > 0 && (
               <div
                 className={cn(
                   "p-3 rounded-2xl text-center text-sm font-medium",
@@ -235,7 +240,7 @@ export default function CategoryPage() {
 
             {/* Your Suggestion Card */}
             <div>
-              <p className="text-xs font-medium text-slate-400 uppercase tracking-wide mb-2">
+              <p className="text-xs font-medium text-slate-500 uppercase tracking-wide mb-2">
                 Your suggestion
               </p>
               {myNextPick ? (
@@ -243,11 +248,20 @@ export default function CategoryPage() {
                   layout
                   className="bg-white rounded-2xl p-4 shadow-sm border border-slate-200"
                 >
-                  <p className="font-semibold text-slate-900 text-lg">
-                    {myNextPick.text}
-                  </p>
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="font-semibold text-slate-900 text-lg min-w-0 break-words">
+                      {myNextPick.text}
+                    </p>
+                    <button
+                      onClick={() => handleDeleteItem(myNextPick.id)}
+                      aria-label={`Remove ${myNextPick.text}`}
+                      className="w-9 h-9 -mr-2 -mt-1 shrink-0 text-slate-500 hover:text-rose-500 text-xs"
+                    >
+                      ✕
+                    </button>
+                  </div>
                   {myNextPick.note && (
-                    <p className="text-sm text-slate-400 mt-1">
+                    <p className="text-sm text-slate-500 mt-1">
                       {myNextPick.note}
                     </p>
                   )}
@@ -263,7 +277,7 @@ export default function CategoryPage() {
                 </motion.div>
               ) : (
                 <div className="bg-slate-50 rounded-2xl p-4 border border-dashed border-slate-200 text-center">
-                  <p className="text-slate-400 text-sm">
+                  <p className="text-slate-500 text-sm">
                     You haven&apos;t added anything yet
                   </p>
                 </div>
@@ -273,7 +287,7 @@ export default function CategoryPage() {
             {/* Partner's Suggestion Card */}
             {partner && (
               <div>
-                <p className="text-xs font-medium text-slate-400 uppercase tracking-wide mb-2">
+                <p className="text-xs font-medium text-slate-500 uppercase tracking-wide mb-2">
                   {partner.name}&apos;s suggestion
                 </p>
                 {partnerNextPick ? (
@@ -285,7 +299,7 @@ export default function CategoryPage() {
                       {partnerNextPick.text}
                     </p>
                     {partnerNextPick.note && (
-                      <p className="text-sm text-slate-400 mt-1">
+                      <p className="text-sm text-slate-500 mt-1">
                         {partnerNextPick.note}
                       </p>
                     )}
@@ -301,7 +315,7 @@ export default function CategoryPage() {
                   </motion.div>
                 ) : (
                   <div className="bg-slate-50 rounded-2xl p-4 border border-dashed border-slate-200 text-center">
-                    <p className="text-slate-400 text-sm">
+                    <p className="text-slate-500 text-sm">
                       {partner.name} hasn&apos;t added anything yet
                     </p>
                   </div>
@@ -361,21 +375,23 @@ export default function CategoryPage() {
                             <div className="flex items-center gap-1 ml-2 shrink-0">
                               <button
                                 onClick={() => handleMoveItem(item.id, "up")}
-                                disabled={idx === 0}
-                                className="p-1 text-slate-300 hover:text-slate-500 disabled:opacity-30 text-xs"
+                                aria-label={`Move ${item.text} up`}
+                                className="w-9 h-9 text-slate-500 text-xs"
                               >
                                 ▲
                               </button>
                               <button
                                 onClick={() => handleMoveItem(item.id, "down")}
                                 disabled={idx === myQueueRest.length - 1}
-                                className="p-1 text-slate-300 hover:text-slate-500 disabled:opacity-30 text-xs"
+                                aria-label={`Move ${item.text} down`}
+                                className="w-9 h-9 text-slate-500 disabled:opacity-30 text-xs"
                               >
                                 ▼
                               </button>
                               <button
                                 onClick={() => handleDeleteItem(item.id)}
-                                className="p-1 text-slate-300 hover:text-rose-400 text-xs ml-1"
+                                aria-label={`Remove ${item.text}`}
+                                className="w-9 h-9 text-slate-500 hover:text-rose-500 text-xs"
                               >
                                 ✕
                               </button>
@@ -391,7 +407,7 @@ export default function CategoryPage() {
 
             {/* Partner queue count */}
             {partner && partnerItems.length > 1 && (
-              <p className="text-xs text-slate-400 text-center">
+              <p className="text-xs text-slate-500 text-center">
                 {partner.name} has {partnerItems.length - 1} more queued
               </p>
             )}
@@ -400,8 +416,8 @@ export default function CategoryPage() {
             {!myNextPick && !partnerNextPick && (
               <div className="text-center py-8">
                 <p className="text-4xl mb-3">✨</p>
-                <p className="text-slate-400 mb-1">No items yet!</p>
-                <p className="text-slate-300 text-sm">
+                <p className="text-slate-500 mb-1">No items yet!</p>
+                <p className="text-slate-500 text-sm">
                   Add something you&apos;d both enjoy
                 </p>
               </div>
@@ -472,9 +488,11 @@ export default function CategoryPage() {
                 className="w-full px-4 py-3 rounded-xl border-2 border-slate-200 focus:border-indigo-500 focus:ring-0 outline-none text-slate-900 text-sm transition-colors mb-4"
               />
 
+              {error && <p className="text-rose-500 text-sm mb-4 text-center">{error}</p>}
+
               <div className="flex gap-3">
                 <button
-                  onClick={() => setShowAddItem(false)}
+                  onClick={() => { setShowAddItem(false); setError(""); }}
                   className="flex-1 py-3 text-slate-500 font-medium rounded-2xl bg-slate-100"
                 >
                   Cancel

@@ -1,5 +1,4 @@
-import { redis } from "@/lib/redis";
-import { CoupleData } from "@/lib/types";
+import { countBadPin, loadCouple, pinIsLocked } from "@/lib/store";
 
 export async function POST(req: Request) {
   const { code, pin, role } = await req.json();
@@ -12,18 +11,19 @@ export async function POST(req: Request) {
     return Response.json({ error: "Invalid role" }, { status: 400 });
   }
 
-  const raw = await redis.get(`couple:${code}`);
-  if (!raw) {
-    return Response.json({ error: "Couple not found" }, { status: 404 });
-  }
-
-  const data: CoupleData = typeof raw === "string" ? JSON.parse(raw) : raw;
+  const data = await loadCouple(req, code);
+  if (data instanceof Response) return data;
 
   if (!data.pin) {
     return Response.json({ error: "No PIN set. Set one from settings first." }, { status: 400 });
   }
 
+  if (await pinIsLocked(code)) {
+    return Response.json({ error: "Too many wrong PINs. Wait 15 minutes." }, { status: 429 });
+  }
+
   if (data.pin !== pin) {
+    await countBadPin(code);
     return Response.json({ error: "Incorrect PIN" }, { status: 403 });
   }
 

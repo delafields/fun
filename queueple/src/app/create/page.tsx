@@ -74,7 +74,7 @@ export default function CreatePage() {
       >
         <button
           onClick={() => router.back()}
-          className="text-slate-400 mb-8 text-sm flex items-center gap-1"
+          className="text-slate-500 mb-8 text-sm flex items-center gap-1"
         >
           <span>&#8592;</span> Back
         </button>
@@ -106,7 +106,7 @@ export default function CreatePage() {
           <label className="block text-sm font-medium text-slate-700 mb-2">
             Set a couple PIN
           </label>
-          <p className="text-slate-400 text-xs mb-3">
+          <p className="text-slate-500 text-xs mb-3">
             Used to reconnect on a new device
           </p>
           <div className="flex gap-2 justify-center mb-6">

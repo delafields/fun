@@ -14,8 +14,21 @@ const outfit = Outfit({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://queueple.vercel.app"),
   title: "Queueple",
   description: "Take turns, make memories. A fun turn-taking app for couples.",
+  manifest: "/manifest.json",
+  // iOS does not accept an SVG for the Home Screen icon. It must be a PNG.
+  icons: {
+    icon: { url: "/icons/icon.svg", type: "image/svg+xml" },
+    apple: { url: "/icons/apple-touch-icon.png", sizes: "180x180" },
+  },
+  openGraph: {
+    title: "Queueple",
+    description: "Make a list each. Take turns to pick.",
+    images: [{ url: "/og.png", width: 1200, height: 630 }],
+  },
+  twitter: { card: "summary_large_image" },
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
@@ -29,6 +42,7 @@ export const viewport: Viewport = {
   maximumScale: 1,
   userScalable: false,
   viewportFit: "cover",
+  themeColor: "#FAFAF8",
 };
 
 export default function RootLayout({
@@ -38,12 +52,6 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <head>
-        <link rel="manifest" href="/manifest.json" />
-        <meta name="theme-color" content="#FF6B6B" />
-        <link rel="apple-touch-icon" href="/icons/icon.svg" />
-        <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
-      </head>
       <body
         className={`${inter.variable} ${outfit.variable} antialiased`}
       >

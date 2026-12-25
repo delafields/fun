@@ -1,5 +1,4 @@
-import { redis } from "@/lib/redis";
-import { CoupleData } from "@/lib/types";
+import { loadCouple, saveCouple } from "@/lib/store";
 
 export async function POST(req: Request) {
   const { code, name, emoji } = await req.json();
@@ -8,12 +7,9 @@ export async function POST(req: Request) {
     return Response.json({ error: "Code, name, and emoji are required" }, { status: 400 });
   }
 
-  const raw = await redis.get(`couple:${code}`);
-  if (!raw) {
-    return Response.json({ error: "Invalid code. Check with your partner!" }, { status: 404 });
-  }
+  const data = await loadCouple(req, code);
+  if (data instanceof Response) return data;
 
-  const data: CoupleData = typeof raw === "string" ? JSON.parse(raw) : raw;
 
   if (data.members.partner) {
     return Response.json({ error: "This couple already has two members" }, { status: 409 });
@@ -27,7 +23,7 @@ export async function POST(req: Request) {
   };
   data.version++;
 
-  await redis.set(`couple:${code}`, JSON.stringify(data), { ex: 60 * 60 * 24 * 90 });
+  await saveCouple(data);
 
   return Response.json({ success: true });
 }

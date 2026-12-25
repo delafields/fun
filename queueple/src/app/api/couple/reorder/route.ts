@@ -1,5 +1,4 @@
-import { redis } from "@/lib/redis";
-import { CoupleData } from "@/lib/types";
+import { loadCouple, saveCouple } from "@/lib/store";
 
 export async function PUT(req: Request) {
   const { code, categoryId, role, itemIds } = await req.json();
@@ -8,12 +7,9 @@ export async function PUT(req: Request) {
     return Response.json({ error: "Missing required fields" }, { status: 400 });
   }
 
-  const raw = await redis.get(`couple:${code}`);
-  if (!raw) {
-    return Response.json({ error: "Couple not found" }, { status: 404 });
-  }
+  const data = await loadCouple(req, code);
+  if (data instanceof Response) return data;
 
-  const data: CoupleData = typeof raw === "string" ? JSON.parse(raw) : raw;
   const category = data.categories.find((c) => c.id === categoryId);
 
   if (!category) {
@@ -48,7 +44,7 @@ export async function PUT(req: Request) {
   category.items = newItems;
   data.version++;
 
-  await redis.set(`couple:${code}`, JSON.stringify(data), { ex: 60 * 60 * 24 * 90 });
+  await saveCouple(data);
 
   return Response.json({ success: true });
 }

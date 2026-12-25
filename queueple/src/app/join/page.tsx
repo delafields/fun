@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { EmojiPicker } from "@/components/EmojiPicker";
@@ -17,7 +17,7 @@ export default function JoinPage() {
   const [digits, setDigits] = useState(["", "", "", "", "", ""]);
   const [step, setStep] = useState<"code" | "profile" | "reconnect">("code");
   const [creatorName, setCreatorName] = useState("");
-  const [members, setMembers] = useState<{ creator: MemberInfo; partner: MemberInfo } | null>(null);
+  const [members, setMembers] = useState<{ creator: MemberInfo; partner: MemberInfo | null } | null>(null);
   const [selectedRole, setSelectedRole] = useState<"creator" | "partner" | null>(null);
   const [pinDigits, setPinDigits] = useState(["", "", "", ""]);
   const [name, setName] = useState("");
@@ -28,6 +28,16 @@ export default function JoinPage() {
   const pinRefs = useRef<(HTMLInputElement | null)[]>([]);
 
   const code = digits.join("");
+
+  // An invite link has the code in it, so go directly to the next step
+  useEffect(() => {
+    const linkCode = new URLSearchParams(window.location.search).get("code");
+    if (linkCode && /^\d{6}$/.test(linkCode)) {
+      setDigits(linkCode.split(""));
+      verifyCode(linkCode);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   function handleDigitChange(index: number, value: string) {
     if (value.length > 1) value = value.slice(-1);
@@ -72,7 +82,7 @@ export default function JoinPage() {
     }
   }
 
-  async function handleVerifyCode() {
+  async function verifyCode(code: string) {
     if (code.length !== 6) {
       setError("Enter all 6 digits");
       return;
@@ -84,17 +94,15 @@ export default function JoinPage() {
     try {
       const res = await fetch(`/api/couple?code=${code}`);
       if (!res.ok) {
-        setError("Invalid code. Check with your partner!");
+        const body = await res.json().catch(() => null);
+        setError(body?.error || "Something went wrong. Try again!");
         return;
       }
 
       const data = await res.json();
+      setMembers(data.members);
       if (data.members.partner) {
-        // Couple is full — show reconnect flow
-        setMembers({
-          creator: { name: data.members.creator.name, emoji: data.members.creator.emoji },
-          partner: { name: data.members.partner.name, emoji: data.members.partner.emoji },
-        });
+        // Couple is full, so this must be one of them on a new device
         setStep("reconnect");
         return;
       }
@@ -196,7 +204,7 @@ export default function JoinPage() {
       >
         <button
           onClick={handleBack}
-          className="text-slate-400 mb-8 text-sm flex items-center gap-1"
+          className="text-slate-500 mb-8 text-sm flex items-center gap-1"
         >
           <span>&#8592;</span> Back
         </button>
@@ -239,7 +247,7 @@ export default function JoinPage() {
 
               <motion.button
                 whileTap={{ scale: 0.97 }}
-                onClick={handleVerifyCode}
+                onClick={() => verifyCode(code)}
                 disabled={loading || code.length !== 6}
                 className="w-full py-4 bg-indigo-500 text-white font-semibold text-lg rounded-2xl shadow-md hover:bg-indigo-600 disabled:opacity-60 transition-all"
               >
@@ -247,9 +255,9 @@ export default function JoinPage() {
               </motion.button>
 
               <button
-                onClick={handleVerifyCode}
+                onClick={() => verifyCode(code)}
                 disabled={loading || code.length !== 6}
-                className="w-full mt-4 text-sm text-slate-400 hover:text-indigo-500 transition-colors disabled:opacity-40"
+                className="w-full mt-4 text-sm text-slate-500 hover:text-indigo-500 transition-colors disabled:opacity-40"
               >
                 Reconnecting on a new device?
               </button>
@@ -271,6 +279,7 @@ export default function JoinPage() {
               <div className="space-y-3 mb-6">
                 {(["creator", "partner"] as const).map((role) => {
                   const member = members[role];
+                  if (!member) return null;
                   return (
                     <button
                       key={role}
@@ -375,6 +384,13 @@ export default function JoinPage() {
               >
                 {loading ? "Joining..." : "Join"}
               </motion.button>
+
+              <button
+                onClick={() => { setStep("reconnect"); setSelectedRole("creator"); setError(""); }}
+                className="w-full mt-4 text-sm text-slate-500 hover:text-indigo-500 transition-colors"
+              >
+                I&apos;m {creatorName}, on a new device
+              </button>
             </>
           )}
         </div>

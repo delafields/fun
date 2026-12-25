@@ -74,7 +74,7 @@ export default function LandingPage() {
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         transition={{ delay: 0.8, duration: 0.5 }}
-        className="mt-16 text-slate-400 text-sm"
+        className="mt-16 text-slate-500 text-sm"
       >
         No emails. No passwords. Just a code.
       </motion.div>

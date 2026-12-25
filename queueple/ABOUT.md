@@ -4,8 +4,8 @@ A turn-taking app for couples. Build shared lists of things you want to do toget
 
 ## How It Works
 
-1. One person creates a couple session and gets a 6-digit code
-2. Partner joins with that code
+1. One person creates a couple session and gets an invite link (and a 6-digit code)
+2. Partner opens the link, or types the code
 3. Both add items to category queues (restaurants, movies, etc.)
 4. Take turns picking from each other's lists
 5. Tracks pick history and streaks
@@ -38,7 +38,8 @@ src/
     ├── types.ts            # Core data types
     ├── constants.ts        # Default categories, emoji options
     ├── utils.ts            # cn(), generateCode(), timeAgo()
-    └── redis.ts            # Upstash Redis client
+    ├── redis.ts            # Upstash Redis client
+    └── store.ts            # Load/save a couple, TTL, guess limits
 ```
 
 ## Running Locally
@@ -48,4 +49,6 @@ npm install
 npm run dev
 ```
 
-Requires `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` in `.env.local`.
+Requires `KV_REST_API_URL` and `KV_REST_API_TOKEN` in `.env.local` (the names that the
+Vercel Marketplace integration sets). `UPSTASH_REDIS_REST_URL` and
+`UPSTASH_REDIS_REST_TOKEN` also work.

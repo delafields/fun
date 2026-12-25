@@ -1,9 +1,10 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { useCouple } from "@/context/CoupleContext";
+import { ShareGlyph } from "@/components/ShareGlyph";
 
 export default function SettingsPage() {
   const router = useRouter();
@@ -18,11 +19,6 @@ export default function SettingsPage() {
   const [newPinDigits, setNewPinDigits] = useState(["", "", "", ""]);
   const [pinSaving, setPinSaving] = useState(false);
   const pinInputRefs = useRef<(HTMLInputElement | null)[]>([]);
-  const [isIOS, setIsIOS] = useState(false);
-
-  useEffect(() => {
-    setIsIOS(/iPad|iPhone|iPod/.test(navigator.userAgent));
-  }, []);
 
   if (!data || !me) return null;
 
@@ -114,7 +110,7 @@ export default function SettingsPage() {
       <div className="flex items-center gap-3 py-4">
         <button
           onClick={() => router.push("/dashboard")}
-          className="text-slate-400 text-lg"
+          className="text-slate-500 text-lg"
         >
           &#8592;
         </button>
@@ -134,7 +130,7 @@ export default function SettingsPage() {
             <span className="text-3xl">{me.emoji}</span>
             <div>
               <p className="font-semibold text-slate-900">{me.name}</p>
-              <p className="text-xs text-slate-400">You</p>
+              <p className="text-xs text-slate-500">You</p>
             </div>
           </div>
           {partner && (
@@ -142,7 +138,7 @@ export default function SettingsPage() {
               <span className="text-3xl">{partner.emoji}</span>
               <div>
                 <p className="font-semibold text-slate-900">{partner.name}</p>
-                <p className="text-xs text-slate-400">Your partner</p>
+                <p className="text-xs text-slate-500">Your partner</p>
               </div>
             </div>
           )}
@@ -164,7 +160,7 @@ export default function SettingsPage() {
               {copied ? "Copied!" : "Copy"}
             </button>
           </div>
-          <p className="text-xs text-slate-400 mt-1">
+          <p className="text-xs text-slate-500 mt-1">
             Share this to reconnect on a new device
           </p>
         </div>
@@ -217,7 +213,7 @@ export default function SettingsPage() {
                   {pinLoading ? "..." : pinRevealed ? "Hide" : "Reveal"}
                 </button>
               </div>
-              <p className="text-xs text-slate-400 mt-1">
+              <p className="text-xs text-slate-500 mt-1">
                 Needed to sign back in on a new device
               </p>
             </>
@@ -232,19 +228,19 @@ export default function SettingsPage() {
               <p className="text-2xl font-bold text-slate-900">
                 {data.categories.reduce((sum, c) => sum + c.items.length, 0)}
               </p>
-              <p className="text-xs text-slate-400">Active items</p>
+              <p className="text-xs text-slate-500">Active items</p>
             </div>
             <div>
               <p className="text-2xl font-bold text-slate-900">
                 {data.categories.reduce((sum, c) => sum + c.history.length, 0)}
               </p>
-              <p className="text-xs text-slate-400">Things done</p>
+              <p className="text-xs text-slate-500">Things done</p>
             </div>
             <div>
               <p className="text-2xl font-bold text-slate-900">
                 {data.categories.length}
               </p>
-              <p className="text-xs text-slate-400">Categories</p>
+              <p className="text-xs text-slate-500">Categories</p>
             </div>
             <div>
               <p className="text-2xl font-bold text-slate-900">
@@ -253,7 +249,7 @@ export default function SettingsPage() {
                     (1000 * 60 * 60 * 24)
                 )}
               </p>
-              <p className="text-xs text-slate-400">Days together</p>
+              <p className="text-xs text-slate-500">Days together</p>
             </div>
           </div>
         </div>
@@ -267,7 +263,7 @@ export default function SettingsPage() {
             <div>
               <p className="text-sm font-semibold text-slate-800">iPhone / iPad</p>
               <p className="text-xs text-slate-500 mt-0.5">
-                In Safari, tap the share button <span className="font-semibold">⎋</span> at the bottom, then tap <span className="font-semibold">&quot;Add to Home Screen&quot;</span>.
+                In Safari, tap <ShareGlyph />, then tap <span className="font-semibold">&quot;Add to Home Screen&quot;</span>.
               </p>
             </div>
             <div>

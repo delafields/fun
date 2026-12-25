@@ -1,4 +1,4 @@
-import { redis } from "@/lib/redis";
+import { createCouple, loadCouple, refreshCouple } from "@/lib/store";
 import { generateCode } from "@/lib/utils";
 import { DEFAULT_CATEGORIES } from "@/lib/constants";
 import { nanoid } from "nanoid";
@@ -16,19 +16,8 @@ export async function POST(req: Request) {
     return Response.json({ error: "A 4-digit PIN is required" }, { status: 400 });
   }
 
-  // Generate unique 6-digit code
-  let code = generateCode();
-  let attempts = 0;
-  while (await redis.exists(`couple:${code}`)) {
-    code = generateCode();
-    attempts++;
-    if (attempts > 10) {
-      return Response.json({ error: "Could not generate unique code" }, { status: 500 });
-    }
-  }
-
   const data: CoupleData = {
-    code,
+    code: generateCode(),
     pin,
     version: 1,
     createdAt: new Date().toISOString(),
@@ -53,10 +42,12 @@ export async function POST(req: Request) {
     })),
   };
 
-  // Store with 1-year TTL (refreshed on access)
-  await redis.set(`couple:${code}`, JSON.stringify(data), { ex: 60 * 60 * 24 * 365 });
-
-  return Response.json({ code });
+  // Two couples can get the same random code, so try again when it is taken
+  for (let attempt = 0; attempt < 10; attempt++) {
+    if (await createCouple(data)) return Response.json({ code: data.code });
+    data.code = generateCode();
+  }
+  return Response.json({ error: "Could not generate unique code" }, { status: 500 });
 }
 
 // GET: Fetch couple data
@@ -68,15 +59,12 @@ export async function GET(req: Request) {
     return Response.json({ error: "Code is required" }, { status: 400 });
   }
 
-  const raw = await redis.get(`couple:${code}`);
-  if (!raw) {
-    return Response.json({ error: "Couple not found" }, { status: 404 });
-  }
+  const data = await loadCouple(req, code);
+  if (data instanceof Response) return data;
 
   // Refresh TTL on access
-  await redis.expire(`couple:${code}`, 60 * 60 * 24 * 365);
+  await refreshCouple(code);
 
-  const data: CoupleData = typeof raw === "string" ? JSON.parse(raw) : raw;
   // Never expose PIN in the general GET response
   const { pin: _pin, ...safeData } = data;
   return Response.json(safeData);

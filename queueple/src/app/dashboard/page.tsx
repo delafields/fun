@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { useCouple } from "@/context/CoupleContext";
 import { cn } from "@/lib/utils";
+import { useInvite } from "@/hooks/useInvite";
+import { ShareGlyph } from "@/components/ShareGlyph";
 import { CATEGORY_ICON_OPTIONS } from "@/lib/constants";
 
 function useIsStandalone() {
@@ -33,6 +35,7 @@ export default function DashboardPage() {
   const [newCatName, setNewCatName] = useState("");
   const [newCatIcon, setNewCatIcon] = useState("🎯");
   const [addingCategory, setAddingCategory] = useState(false);
+  const { copied, share } = useInvite(session?.coupleCode ?? "");
   const isStandalone = useIsStandalone();
   const isIOS = useIsIOS();
   const [showInstallBanner, setShowInstallBanner] = useState(false);
@@ -102,15 +105,23 @@ export default function DashboardPage() {
           <p className="text-sm text-slate-700">
             Waiting for your partner to join...
           </p>
-          <p className="text-xs text-slate-500 mt-1">
-            Share code: <span className="font-mono font-bold text-indigo-600">{data.code}</span>
-          </p>
+          <div className="flex items-center justify-between mt-2">
+            <p className="text-sm text-slate-600">
+              Code: <span className="font-mono font-bold text-slate-900">{data.code}</span>
+            </p>
+            <button
+              onClick={share}
+              className="px-4 py-2 bg-indigo-500 text-white text-sm font-semibold rounded-xl"
+            >
+              {copied ? "Copied!" : "Send link"}
+            </button>
+          </div>
         </motion.div>
       )}
 
       {/* Install as app banner */}
       <AnimatePresence>
-        {showInstallBanner && (
+        {showInstallBanner && partner && (
           <motion.div
             initial={{ opacity: 0, y: -10 }}
             animate={{ opacity: 1, y: 0 }}
@@ -119,7 +130,7 @@ export default function DashboardPage() {
           >
             <button
               onClick={dismissInstallBanner}
-              className="absolute top-3 right-3 text-slate-400 hover:text-slate-600 text-lg leading-none"
+              className="absolute top-3 right-3 text-slate-500 hover:text-slate-600 text-lg leading-none"
             >
               &times;
             </button>
@@ -128,7 +139,7 @@ export default function DashboardPage() {
             </p>
             <p className="text-xs text-slate-500 pr-4">
               {isIOS
-                ? "Tap the share button ⎋ in Safari, then \"Add to Home Screen\" for the best experience."
+                ? <>Tap <ShareGlyph /> in Safari, then &quot;Add to Home Screen&quot;.</>
                 : "Tap the menu ⋮ in your browser, then \"Add to Home Screen\" or \"Install app\"."}
             </p>
           </motion.div>
@@ -146,6 +157,7 @@ export default function DashboardPage() {
       <div className="grid grid-cols-2 gap-3">
         {data.categories.map((category, index) => {
           const isMyTurn = category.currentTurn === myRole;
+          const hasItems = category.items.length > 0; // no turn to take on an empty list
           const turnMember = category.currentTurn === "creator"
             ? data.members.creator
             : data.members.partner;
@@ -159,8 +171,8 @@ export default function DashboardPage() {
               whileTap={{ scale: 0.97 }}
               onClick={() => router.push(`/dashboard/category/${category.id}`)}
               className={cn(
-                "bg-white rounded-2xl p-4 text-left shadow-sm border transition-all",
-                isMyTurn && partner
+                "bg-white rounded-2xl p-4 text-left shadow-sm border transition-all flex flex-col items-start",
+                isMyTurn && partner && hasItems
                   ? "border-amber-300 your-turn-glow"
                   : "border-slate-100"
               )}
@@ -169,10 +181,10 @@ export default function DashboardPage() {
               <h3 className="font-semibold text-slate-900 text-sm leading-tight mb-1">
                 {category.name}
               </h3>
-              <p className="text-xs text-slate-400">
-                {category.items.length} option{category.items.length !== 1 ? "s" : ""}
+              <p className="text-xs text-slate-500">
+                {hasItems ? `${category.items.length} idea${category.items.length !== 1 ? "s" : ""}` : "No ideas yet"}
               </p>
-              {partner && (
+              {partner && hasItems && (
                 <div
                   className={cn(
                     "mt-2 text-xs font-medium px-2 py-0.5 rounded-full inline-block",
@@ -195,7 +207,7 @@ export default function DashboardPage() {
           className="rounded-2xl p-4 text-left border-2 border-dashed border-slate-200 flex flex-col items-center justify-center min-h-[140px] hover:border-indigo-300 transition-colors"
         >
           <span className="text-2xl text-slate-300 mb-1">+</span>
-          <span className="text-xs text-slate-400 font-medium">Add Category</span>
+          <span className="text-xs text-slate-500 font-medium">Add Category</span>
         </motion.button>
       </div>
 
