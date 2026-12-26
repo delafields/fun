@@ -1,4 +1,4 @@
-import { createCouple, keepCouple, loadCouple } from "@/lib/store";
+import { createCouple, loadCouple } from "@/lib/store";
 import { generateCode } from "@/lib/utils";
 import { DEFAULT_CATEGORIES } from "@/lib/constants";
 import { nanoid } from "nanoid";
@@ -61,9 +61,6 @@ export async function GET(req: Request) {
 
   const data = await loadCouple(req, code);
   if (data instanceof Response) return data;
-
-  // Lists from older versions had an expiry date. Remove it.
-  await keepCouple(code);
 
   // Never expose PIN in the general GET response
   const { pin: _pin, ...safeData } = data;

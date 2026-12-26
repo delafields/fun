@@ -16,7 +16,7 @@ No accounts, no passwords — just a code you share.
 
 - **Framework**: Next.js 16 (App Router) + React 19 + TypeScript
 - **Styling**: Tailwind CSS 4 + Framer Motion
-- **Data**: Upstash Redis (no expiry; a daily Vercel cron keeps the free database active)
+- **Data**: Neon Postgres (the free plan sleeps when idle and wakes on the next request; no expiry)
 - **Session**: localStorage (couple code + role)
 - **PWA**: Service worker + manifest for installability
 
@@ -38,7 +38,7 @@ src/
     ├── types.ts            # Core data types
     ├── constants.ts        # Default categories, emoji options
     ├── utils.ts            # cn(), generateCode(), timeAgo()
-    ├── redis.ts            # Upstash Redis client
+    ├── db.ts               # Postgres pool, makes the tables
     └── store.ts            # Load/save a couple, guess limits
 ```
 
@@ -49,6 +49,4 @@ npm install
 npm run dev
 ```
 
-Requires `KV_REST_API_URL` and `KV_REST_API_TOKEN` in `.env.local` (the names that the
-Vercel Marketplace integration sets). `UPSTASH_REDIS_REST_URL` and
-`UPSTASH_REDIS_REST_TOKEN` also work.
+Requires `DATABASE_URL` in `.env.local`. The Neon integration in Vercel sets it.

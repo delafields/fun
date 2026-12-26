@@ -1,15 +1,20 @@
-import { redis } from "@/lib/redis";
+import { query } from "@/lib/db";
 import { CoupleData } from "@/lib/types";
 
-const WINDOW = 60 * 15; // 15 minutes
-const MAX_MISSES = 20; // wrong couple codes per IP in one window
-const MAX_BAD_PINS = 10; // wrong PINs per couple in one window
+const MAX_MISSES = 20; // wrong couple codes per IP in 15 minutes
+const MAX_BAD_PINS = 10; // wrong PINs per couple in 15 minutes
 
-const coupleKey = (code: string) => `couple:${code}`;
-
-async function count(key: string) {
-  const n = await redis.incr(key);
-  if (n === 1) await redis.expire(key, WINDOW);
+async function countAttempt(key: string) {
+  await query(
+    `INSERT INTO attempts (key, count, expires_at)
+     VALUES ($1, 1, now() + interval '15 minutes')
+     ON CONFLICT (key) DO UPDATE SET
+       count = CASE WHEN attempts.expires_at < now() THEN 1 ELSE attempts.count + 1 END,
+       expires_at = CASE WHEN attempts.expires_at < now() THEN excluded.expires_at ELSE attempts.expires_at END`,
+    [key]
+  );
+  // Do not keep IP addresses after the window ends
+  await query("DELETE FROM attempts WHERE expires_at < now()", []);
 }
 
 /**
@@ -20,41 +25,49 @@ async function count(key: string) {
 export async function loadCouple(req: Request, code: string): Promise<CoupleData | Response> {
   const ip = req.headers.get("x-forwarded-for")?.split(",")[0].trim() || "local";
   const missKey = `misses:${ip}`;
-  const [raw, misses] = await redis.mget<[CoupleData | string | null, number | null]>(
-    coupleKey(code),
-    missKey
+  const { rows } = await query<{ data: CoupleData | null; misses: number | null }>(
+    `SELECT
+       (SELECT data FROM couples WHERE code = $1) AS data,
+       (SELECT count FROM attempts WHERE key = $2 AND expires_at > now()) AS misses`,
+    [String(code), missKey]
   );
+  const { data, misses } = rows[0];
 
-  if (Number(misses) >= MAX_MISSES) {
+  if ((misses ?? 0) >= MAX_MISSES) {
     return Response.json({ error: "Too many tries. Wait 15 minutes." }, { status: 429 });
   }
-  if (!raw) {
-    await count(missKey);
+  if (!data) {
+    await countAttempt(missKey);
     return Response.json({ error: "Invalid code. Check with your partner!" }, { status: 404 });
   }
-  return typeof raw === "string" ? JSON.parse(raw) : raw;
+  return data;
 }
 
 // Couples have no expiry date, so a list stays even if nobody opens it for years.
-// A write also removes the expiry date that older versions of the app set.
 export async function saveCouple(data: CoupleData) {
-  await redis.set(coupleKey(data.code), JSON.stringify(data));
+  await query("UPDATE couples SET data = $2, updated_at = now() WHERE code = $1", [
+    data.code,
+    JSON.stringify(data),
+  ]);
 }
 
 /** Saves a new couple only if the code is free. Returns false if it is taken. */
 export async function createCouple(data: CoupleData) {
-  return (await redis.set(coupleKey(data.code), JSON.stringify(data), { nx: true })) !== null;
-}
-
-/** Removes the expiry date from a couple that an older version saved. */
-export async function keepCouple(code: string) {
-  await redis.persist(coupleKey(code));
+  const { rowCount } = await query(
+    "INSERT INTO couples (code, data) VALUES ($1, $2) ON CONFLICT DO NOTHING",
+    [data.code, JSON.stringify(data)]
+  );
+  return rowCount === 1;
 }
 
 export async function pinIsLocked(code: string) {
-  return Number(await redis.get(`badpins:${code}`)) >= MAX_BAD_PINS;
+  const { rows } = await query<{ count: number }>(
+    "SELECT count FROM attempts WHERE key = $1 AND expires_at > now()",
+    [`badpins:${code}`]
+  );
+  return (rows[0]?.count ?? 0) >= MAX_BAD_PINS;
 }
 
 export async function countBadPin(code: string) {
-  await count(`badpins:${code}`);
+  await countAttempt(`badpins:${code}`);
 }

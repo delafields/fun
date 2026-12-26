@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from "react";
 import { CoupleData } from "@/lib/types";
-import { POLL_INTERVAL } from "@/lib/constants";
+import { POLL_INTERVAL, IDLE_LIMIT } from "@/lib/constants";
 
 export function useCoupleData(coupleCode: string | undefined) {
   const [data, setData] = useState<CoupleData | null>(null);
@@ -43,18 +43,35 @@ export function useCoupleData(coupleCode: string | undefined) {
     goneRef.current = false;
     fetchData();
 
-    // Do not poll in the background, or for a couple that does not exist
+    // Do not poll in the background, for a couple that does not exist, or on a
+    // screen that nobody touches. Each poll keeps the free database awake.
+    let lastActive = Date.now();
+    const isIdle = () => Date.now() - lastActive > IDLE_LIMIT;
     const poll = () => {
-      if (!goneRef.current && !document.hidden) fetchData();
+      if (!goneRef.current && !document.hidden && !isIdle()) fetchData();
+    };
+    const onActive = () => {
+      const wasIdle = isIdle();
+      lastActive = Date.now();
+      if (wasIdle) poll();
     };
     const interval = setInterval(poll, POLL_INTERVAL);
 
-    const onFocus = poll;
+    const onFocus = () => {
+      lastActive = Date.now();
+      poll();
+    };
     window.addEventListener("focus", onFocus);
+    window.addEventListener("pointerdown", onActive);
+    window.addEventListener("keydown", onActive);
+    document.addEventListener("visibilitychange", onFocus);
 
     return () => {
       clearInterval(interval);
       window.removeEventListener("focus", onFocus);
+      window.removeEventListener("pointerdown", onActive);
+      window.removeEventListener("keydown", onActive);
+      document.removeEventListener("visibilitychange", onFocus);
     };
   }, [fetchData]);
 
